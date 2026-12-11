@@ -20,14 +20,22 @@ const NOTIFICATIONS = [
   { title: 'Harpreet Singh saved a draft in Science', time: 'Yesterday', unread: false },
 ]
 
+export type AppShellUser = {
+  name: string
+  email: string
+  role: string
+}
+
 export function AppShell({
   active,
+  user,
   onNavigate,
   onLogout,
   onParentPortal,
   children,
 }: {
   active: AdminPage
+  user?: AppShellUser | null
   onNavigate?: (page: AdminPage) => void
   onLogout?: () => void
   onParentPortal?: () => void
@@ -110,7 +118,7 @@ export function AppShell({
       </AnimatePresence>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar onMenu={() => setDrawer(true)} onLogout={onLogout} />
+        <TopBar user={user} onMenu={() => setDrawer(true)} onLogout={onLogout} />
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
         </main>
@@ -119,7 +127,16 @@ export function AppShell({
   )
 }
 
-function TopBar({ onMenu, onLogout }: { onMenu: () => void; onLogout?: () => void }) {
+function formatRoleLabel(role?: string) {
+  if (role === 'teacher') return 'Teacher'
+  if (role === 'admin') return 'Administrator'
+  return role || 'Administrator'
+}
+
+function TopBar({ user, onMenu, onLogout }: { user?: AppShellUser | null; onMenu: () => void; onLogout?: () => void }) {
+  const displayName = user?.name || 'Anita Raghavan'
+  const displayEmail = user?.email || 'admin@greenfield.edu'
+  const displayRole = formatRoleLabel(user?.role)
   const [open, setOpen] = useState<'notif' | 'profile' | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -184,17 +201,17 @@ function TopBar({ onMenu, onLogout }: { onMenu: () => void; onLogout?: () => voi
             onClick={() => setOpen(open === 'profile' ? null : 'profile')}
             className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 transition-colors duration-150 hover:bg-canvas"
           >
-            <Avatar name="Anita Raghavan" size="sm" />
+            <Avatar name={displayName} size="sm" />
             <span className="hidden text-left leading-tight md:block">
-              <span className="block text-[13px] font-medium text-ink">Anita Raghavan</span>
-              <span className="block text-[11px] text-muted">Administrator</span>
+              <span className="block text-[13px] font-medium text-ink">{displayName}</span>
+              <span className="block text-[11px] text-muted">{displayRole}</span>
             </span>
             <ChevronDown className="hidden size-3.5 text-muted md:block" />
           </button>
           <Dropdown open={open === 'profile'} className="w-56">
             <div className="border-b border-line px-4 py-3">
-              <p className="text-sm font-medium">Anita Raghavan</p>
-              <p className="truncate text-xs text-muted">admin@greenfield.edu</p>
+              <p className="text-sm font-medium">{displayName}</p>
+              <p className="truncate text-xs text-muted">{displayEmail}</p>
             </div>
             <div className="p-1">
               <button type="button" className="flex h-9 w-full items-center gap-2.5 rounded-md px-3 text-sm text-ink-2 hover:bg-canvas">

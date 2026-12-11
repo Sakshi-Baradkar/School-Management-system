@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import AdminLogin from '../tfBPyc9XgTgifqfUUiPJbP.frame'
 import Dashboard from '../xfFWYcbg9ym8951Asc8AXV.frame'
@@ -7,6 +7,8 @@ import Teachers from '../taDBizcwKEEmEVyiEx3Mb9.frame'
 import HomeworkPage from '../e2P8scywidPcBY18aeeuT9.frame'
 import ParentPortal from '../mQaDmA9yydHujicUhwdf6R.frame'
 import { useAuth } from '../context/AuthContext'
+import { ApiError } from '../shared/edumanage/api/client'
+import { dashboardService, type DashboardSummary } from '../shared/edumanage/api/services'
 import { ROUTES } from '../shared/edumanage/routes'
 import type { AdminPage } from '../shared/edumanage/types'
 
@@ -75,7 +77,50 @@ export function AdminLoginRoute() {
 export function DashboardRoute() {
   const { user } = useAuth()
   const nav = useAdminNavHandlers()
-  return <Dashboard adminName={user?.name} {...nav} />
+  const [summary, setSummary] = useState<DashboardSummary | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const loadSummary = useCallback(async (signal?: { cancelled: boolean }) => {
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await dashboardService.summary()
+      if (signal?.cancelled) return
+      setSummary(data)
+    } catch (err) {
+      if (signal?.cancelled) return
+      setSummary(null)
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Unable to load dashboard summary. Please try again.',
+      )
+    } finally {
+      if (!signal?.cancelled) setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const signal = { cancelled: false }
+    void loadSummary(signal)
+    return () => {
+      signal.cancelled = true
+    }
+  }, [loadSummary])
+
+  return (
+    <Dashboard
+      liveMode
+      state={loading ? 'loading' : 'default'}
+      summary={summary}
+      error={error}
+      onRetry={() => void loadSummary()}
+      user={user}
+      adminName={user?.name}
+      {...nav}
+    />
+  )
 }
 
 export function StudentsRoute() {

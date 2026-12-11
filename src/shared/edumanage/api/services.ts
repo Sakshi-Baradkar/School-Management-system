@@ -1,6 +1,6 @@
 // REST services for the Node.js + Express + MySQL backend.
 import { request, setToken } from './client'
-import type { Homework, Student, Teacher } from '../types'
+import type { AttachmentKind, Homework, HomeworkStatus, Student, Teacher } from '../types'
 
 export type UserRole = 'admin' | 'teacher'
 
@@ -9,6 +9,46 @@ export type AuthUser = {
   name: string
   email: string
   role: UserRole
+}
+
+export type DashboardHomeworkAttachment = {
+  id: number
+  homeworkId: number
+  originalName: string
+  mimeType: string
+  kind: AttachmentKind
+  sizeBytes: number
+  streamUrl: string
+  createdAt: string
+}
+
+export type DashboardHomeworkItem = {
+  id: number
+  title: string
+  description: string
+  subject: string
+  className: string
+  dueDate: string
+  status: Extract<HomeworkStatus, 'draft' | 'published'>
+  isOverdue: boolean
+  teacherId: number | null
+  teacher: { id: number; employeeId: string; name: string; subject: string } | null
+  createdBy: number
+  attachments: DashboardHomeworkAttachment[]
+  createdAt: string
+  updatedAt: string
+}
+
+export type DashboardSummary = {
+  totalStudents: number
+  totalTeachers: number
+  totalHomework: number
+  publishedHomeworkCount: number
+  draftHomeworkCount: number
+  recentStudents: Student[]
+  recentHomework: DashboardHomeworkItem[]
+  studentDistributionByClass: { className: string; count: number }[]
+  homeworkDistributionByWeek: { weekStart: string; label: string; count: number }[]
 }
 
 export const authService = {
@@ -63,18 +103,7 @@ export const homeworkService = {
 }
 
 export const dashboardService = {
-  summary: () =>
-    request<{
-      totalStudents: number
-      totalTeachers: number
-      totalHomework: number
-      publishedHomeworkCount: number
-      draftHomeworkCount: number
-      recentStudents: Student[]
-      recentHomework: Homework[]
-      studentDistributionByClass: { className: string; count: number }[]
-      homeworkDistributionByWeek: { weekStart: string; label: string; count: number }[]
-    }>('/dashboard/summary'),
+  summary: () => request<DashboardSummary>('/dashboard/summary'),
 }
 
 /** Parent portal — read-only, published homework only. */
