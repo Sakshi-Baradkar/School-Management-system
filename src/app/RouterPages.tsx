@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import AdminLogin from '../tfBPyc9XgTgifqfUUiPJbP.frame'
 import Dashboard from '../xfFWYcbg9ym8951Asc8AXV.frame'
 import Students from '../w6qPZQScFaDirkDnEqbkpm.frame'
@@ -138,6 +138,33 @@ export function DashboardRoute() {
 
 const PAGE_SIZE = 10
 
+function useRouteSearchSync(onResetPage: () => void) {
+  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const urlQuery = searchParams.get('q') ?? ''
+  const globalSearchAt = (location.state as { globalSearchAt?: number } | null)?.globalSearchAt
+  const [query, setQuery] = useState(urlQuery)
+  const [debouncedQuery, setDebouncedQuery] = useState(urlQuery)
+
+  useEffect(() => {
+    if (urlQuery) {
+      setQuery(urlQuery)
+      setDebouncedQuery(urlQuery)
+      onResetPage()
+    }
+  }, [urlQuery, globalSearchAt, onResetPage])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query)
+      onResetPage()
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [query, onResetPage])
+
+  return { query, setQuery, debouncedQuery }
+}
+
 export function StudentsRoute() {
   const { user } = useAuth()
   const nav = useAdminNavHandlers()
@@ -145,20 +172,12 @@ export function StudentsRoute() {
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
-  const [query, setQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const resetPage = useCallback(() => setPage(1), [])
+  const { query, setQuery, debouncedQuery } = useRouteSearchSync(resetPage)
   const [cls, setCls] = useState('')
   const [section, setSection] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(query)
-      setPage(1)
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [query])
 
   const loadStudents = useCallback(
     async (signal?: { cancelled: boolean }) => {
@@ -275,19 +294,11 @@ export function TeachersRoute() {
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
-  const [query, setQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const resetPage = useCallback(() => setPage(1), [])
+  const { query, setQuery, debouncedQuery } = useRouteSearchSync(resetPage)
   const [subject, setSubject] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(query)
-      setPage(1)
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [query])
 
   const loadTeachers = useCallback(
     async (signal?: { cancelled: boolean }) => {
@@ -401,20 +412,12 @@ export function HomeworkRoute() {
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [tab, setTab] = useState<HomeworkTab>('all')
-  const [query, setQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const resetPage = useCallback(() => setPage(1), [])
+  const { query, setQuery, debouncedQuery } = useRouteSearchSync(resetPage)
   const [subject, setSubject] = useState('')
   const [cls, setCls] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(query)
-      setPage(1)
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [query])
 
   const loadHomework = useCallback(
     async (signal?: { cancelled: boolean }) => {
