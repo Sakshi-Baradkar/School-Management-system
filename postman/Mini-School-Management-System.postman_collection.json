@@ -1,0 +1,566 @@
+{
+  "info": {
+    "name": "EduManage — Mini School Management System",
+    "_postman_id": "a6d3c8e2-4f9b-4a51-9f31-1b2c3d4e5f60",
+    "description": "REST API collection for EduManage (Node.js + Express + Sequelize + MySQL + JWT + Multer). Configure `adminEmail` and `adminPassword` in collection variables to match your local server/.env before running Authentication -> Login.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "token", "value": "" },
+    { "key": "adminEmail", "value": "admin@greenfield.edu" },
+    { "key": "adminPassword", "value": "replace_with_local_admin_password" },
+    { "key": "studentId", "value": "1" },
+    { "key": "teacherId", "value": "1" },
+    { "key": "homeworkId", "value": "1" },
+    { "key": "attachmentId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Login (Admin or Teacher)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data && data.token) {",
+                  "    pm.collectionVariables.set('token', data.token);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Get Current User Profile",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "me"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Get Dashboard Summary",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/summary",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dashboard", "summary"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Students",
+      "item": [
+        {
+          "name": "List Students (Search, Filter & Pagination)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/students?q=&className=&section=&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "students"],
+              "query": [
+                { "key": "q", "value": "" },
+                { "key": "className", "value": "" },
+                { "key": "section", "value": "" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Student by ID",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/{{studentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "students", "{{studentId}}"]
+            }
+          }
+        },
+        {
+          "name": "Create Student (Auto-Generates Admission No)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Aarav\",\n  \"lastName\": \"Sharma\",\n  \"className\": \"Class 8\",\n  \"section\": \"A\",\n  \"parentName\": \"Rohit Sharma\",\n  \"parentMobile\": \"+91 98201 44721\",\n  \"address\": \"14 Lakeview Apartments, Andheri West, Mumbai\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "students"]
+            }
+          }
+        },
+        {
+          "name": "Update Student",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Aarav\",\n  \"lastName\": \"Sharma\",\n  \"className\": \"Class 8\",\n  \"section\": \"B\",\n  \"parentName\": \"Rohit Sharma\",\n  \"parentMobile\": \"+91 98201 44721\",\n  \"address\": \"14 Lakeview Apartments, Andheri West, Mumbai\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/students/{{studentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "students", "{{studentId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Student",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/students/{{studentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "students", "{{studentId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Teachers",
+      "item": [
+        {
+          "name": "List Teachers (Search, Filter & Pagination)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers?q=&subject=&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "teachers"],
+              "query": [
+                { "key": "q", "value": "" },
+                { "key": "subject", "value": "" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Teacher by ID",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers/{{teacherId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "teachers", "{{teacherId}}"]
+            }
+          }
+        },
+        {
+          "name": "Create Teacher (Auto-Generates Employee ID)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Priya Deshpande\",\n  \"email\": \"priya.deshpande@greenfield.edu\",\n  \"mobile\": \"+91 98200 11423\",\n  \"subject\": \"Mathematics\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "teachers"]
+            }
+          }
+        },
+        {
+          "name": "Update Teacher",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Priya Deshpande\",\n  \"email\": \"priya.deshpande@greenfield.edu\",\n  \"mobile\": \"+91 98200 11499\",\n  \"subject\": \"Mathematics\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers/{{teacherId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "teachers", "{{teacherId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Teacher (Blocked 409 if Homework Linked)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers/{{teacherId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "teachers", "{{teacherId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Homework",
+      "item": [
+        {
+          "name": "List Homework (Search, Status, Class & Subject Filters)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/homework?status=&subject=&className=&q=&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "homework"],
+              "query": [
+                { "key": "status", "value": "" },
+                { "key": "subject", "value": "" },
+                { "key": "className", "value": "" },
+                { "key": "q", "value": "" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Assignable Teachers for Homework",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/homework/teachers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "homework", "teachers"]
+            }
+          }
+        },
+        {
+          "name": "Get Homework by ID",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/homework/{{homeworkId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "homework", "{{homeworkId}}"]
+            }
+          }
+        },
+        {
+          "name": "Create Homework (Draft)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Fractions Practice Worksheet 4\",\n  \"description\": \"Complete all 12 questions in your notebook and show working for questions 7 to 12.\",\n  \"subject\": \"Mathematics\",\n  \"className\": \"Class 6\",\n  \"dueDate\": \"2026-12-20\",\n  \"status\": \"draft\",\n  \"teacherId\": {{teacherId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/homework",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "homework"]
+            }
+          }
+        },
+        {
+          "name": "Update Homework",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Fractions Practice Worksheet 4 (Updated)\",\n  \"description\": \"Complete all 12 questions neatly and attach your rough working sheet.\",\n  \"subject\": \"Mathematics\",\n  \"className\": \"Class 6\",\n  \"dueDate\": \"2026-12-21\",\n  \"teacherId\": {{teacherId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/homework/{{homeworkId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "homework", "{{homeworkId}}"]
+            }
+          }
+        },
+        {
+          "name": "Publish Homework",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/homework/{{homeworkId}}/publish",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "homework", "{{homeworkId}}", "publish"]
+            }
+          }
+        },
+        {
+          "name": "Delete Homework",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/homework/{{homeworkId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "homework", "{{homeworkId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Homework Attachments",
+      "item": [
+        {
+          "name": "Upload Homework Attachment (PDF / Image / Video, Max 20 MB)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [],
+            "description": "Select a local PDF, image, or video file (max 20 MB) in the `file` form-data field before sending.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Allowed: PDF, JPG/PNG/WEBP/GIF, MP4/WEBM/MOV/AVI/MPEG up to 20 MB"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/homework/{{homeworkId}}/attachments",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "homework", "{{homeworkId}}", "attachments"]
+            }
+          }
+        },
+        {
+          "name": "Delete Homework Attachment",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/homework/{{homeworkId}}/attachments/{{attachmentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "homework", "{{homeworkId}}", "attachments", "{{attachmentId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Parent Portal",
+      "item": [
+        {
+          "name": "List Published Homework (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/parent/homework?q=&className=&subject=&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "parent", "homework"],
+              "query": [
+                { "key": "q", "value": "" },
+                { "key": "className", "value": "" },
+                { "key": "subject", "value": "" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Published Homework Details (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/parent/homework/{{homeworkId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "parent", "homework", "{{homeworkId}}"]
+            }
+          }
+        },
+        {
+          "name": "Stream Published Attachment Inline (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Range",
+                "value": "bytes=0-1023",
+                "disabled": true,
+                "description": "Enable for HTTP 206 byte-range video streaming test"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/parent/attachments/{{attachmentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "parent", "attachments", "{{attachmentId}}"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
