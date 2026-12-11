@@ -1,11 +1,19 @@
-// REST services for the planned Node.js + Express + MySQL backend.
-// The UI preview uses sample data from ../data; swap screens over to these calls once the API exists.
+// REST services for the Node.js + Express + MySQL backend.
 import { request, setToken } from './client'
 import type { Homework, Student, Teacher } from '../types'
 
+export type UserRole = 'admin' | 'teacher'
+
+export type AuthUser = {
+  id: number
+  name: string
+  email: string
+  role: UserRole
+}
+
 export const authService = {
-  async login(email: string, password: string, remember: boolean) {
-    const res = await request<{ token: string; user: { name: string; email: string; role: string } }>('/auth/login', {
+  async login(email: string, password: string, remember: boolean): Promise<AuthUser> {
+    const res = await request<{ token: string; user: AuthUser }>('/auth/login', {
       method: 'POST',
       json: { email, password },
     })
@@ -15,7 +23,7 @@ export const authService = {
   logout() {
     setToken(null)
   },
-  me: () => request<{ name: string; email: string; role: string }>('/auth/me'),
+  me: () => request<AuthUser>('/auth/me'),
 }
 
 type ListQuery = Record<string, string | number | undefined>
@@ -28,7 +36,10 @@ const qs = (q: ListQuery = {}) => {
 
 function crud<T extends { id: number }>(base: string) {
   return {
-    list: (q?: ListQuery) => request<{ data: T[]; total: number }>(`${base}${qs(q)}`),
+    list: (q?: ListQuery) =>
+      request<{ data: T[]; total: number; page?: number; limit?: number; totalPages?: number }>(
+        `${base}${qs(q)}`,
+      ),
     get: (id: number) => request<T>(`${base}/${id}`),
     create: (body: Omit<T, 'id'>) => request<T>(base, { method: 'POST', json: body }),
     update: (id: number, body: Partial<T>) => request<T>(`${base}/${id}`, { method: 'PUT', json: body }),
@@ -41,24 +52,37 @@ export const teacherService = crud<Teacher>('/teachers')
 
 export const homeworkService = {
   ...crud<Homework>('/homework'),
-  publish: (id: number) => request<Homework>(`/homework/${id}/publish`, { method: 'POST' }),
-  /** Multipart upload — Express side: multer, accepting application/pdf, image/*, video/*. */
+  publish: (id: number) => request<Homework>(`/homework/${id}/publish`, { method: 'PATCH' }),
   uploadAttachment: (id: number, file: File) => {
     const form = new FormData()
     form.append('file', file)
     return request<Homework>(`/homework/${id}/attachments`, { method: 'POST', body: form })
   },
+  removeAttachment: (homeworkId: number, attachmentId: number) =>
+    request<Homework>(`/homework/${homeworkId}/attachments/${attachmentId}`, { method: 'DELETE' }),
 }
 
 export const dashboardService = {
   summary: () =>
-    request<{ students: number; teachers: number; homework: number }>('/dashboard/summary'),
+    request<{
+      totalStudents: number
+      totalTeachers: number
+      totalHomework: number
+      publishedHomeworkCount: number
+      draftHomeworkCount: number
+      recentStudents: Student[]
+      recentHomework: Homework[]
+      studentDistributionByClass: { className: string; count: number }[]
+      homeworkDistributionByWeek: { weekStart: string; label: string; count: number }[]
+    }>('/dashboard/summary'),
 }
 
-/** Parent portal — read-only, scoped to the parent's children on the server. */
+/** Parent portal — read-only, published homework only. */
 export const parentService = {
-  homework: (q?: ListQuery) => request<{ data: Homework[] }>(`/parent/homework${qs(q)}`),
-  /** Streams attachments inline (Content-Disposition: inline) so they preview without a download. */
-  attachmentStreamUrl: (homeworkId: number, name: string) =>
-    `/api/parent/homework/${homeworkId}/attachments/${encodeURIComponent(name)}/stream`,
+  homework: (q?: ListQuery) =>
+    request<{ data: Homework[]; total: number; page?: number; limit?: number; totalPages?: number }>(
+      `/parent/homework${qs(q)}`,
+    ),
+  getHomework: (id: number) => request<Homework>(`/parent/homework/${id}`),
+  attachmentStreamUrl: (attachmentId: number) => `/api/parent/attachments/${attachmentId}`,
 }
