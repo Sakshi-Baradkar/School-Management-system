@@ -3,14 +3,23 @@ const dotenv = require('dotenv')
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') })
 
+const nodeEnv = process.env.NODE_ENV || 'development'
+const configuredDbName = process.env.DB_NAME
+const dbName =
+  nodeEnv === 'test'
+    ? process.env.DB_TEST_NAME || (configuredDbName ? `${configuredDbName}_test` : undefined)
+    : configuredDbName
+
 const env = {
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv,
   port: Number(process.env.PORT || 5000),
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  uploadRoot: path.resolve(__dirname, '../../uploads'),
+  maxUploadBytes: 20 * 1024 * 1024, // Exact 20 MB limit
   db: {
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT || 3306),
-    name: process.env.DB_NAME,
+    name: dbName,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
   },

@@ -1,3 +1,4 @@
+const multer = require('multer')
 const { env } = require('../config/env')
 const ApiError = require('../utils/ApiError')
 
@@ -10,7 +11,15 @@ function errorHandler(err, req, res, next) {
   let message = err.message || 'Internal server error'
   let errors = err.errors || null
 
-  if (err.name === 'SequelizeValidationError') {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      statusCode = 413
+      message = 'File size exceeds the maximum allowed limit of 20 MB.'
+    } else {
+      statusCode = 400
+      message = err.message || 'File upload failed.'
+    }
+  } else if (err.name === 'SequelizeValidationError') {
     statusCode = 400
     message = 'Validation failed.'
     errors = err.errors.reduce((acc, item) => {

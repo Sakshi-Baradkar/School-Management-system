@@ -18,6 +18,11 @@ const baseConfig = {
 
 module.exports = {
   development: baseConfig,
-  test: baseConfig,
+  test: {
+    ...baseConfig,
+    database:
+      process.env.DB_TEST_NAME ||
+      (process.env.DB_NAME ? `${process.env.DB_NAME}_test` : undefined),
+  },
   production: baseConfig,
 }
