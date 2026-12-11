@@ -11,11 +11,13 @@ import { ApiError } from '../shared/edumanage/api/client'
 import {
   dashboardService,
   studentService,
+  teacherService,
   type DashboardSummary,
   type StudentPayload,
+  type TeacherPayload,
 } from '../shared/edumanage/api/services'
 import { ROUTES } from '../shared/edumanage/routes'
-import type { AdminPage, Student } from '../shared/edumanage/types'
+import type { AdminPage, Student, Teacher } from '../shared/edumanage/types'
 
 const ADMIN_ROUTE_BY_PAGE: Record<AdminPage, string> = {
   dashboard: ROUTES.dashboard,
@@ -261,8 +263,124 @@ export function StudentsRoute() {
 }
 
 export function TeachersRoute() {
+  const { user } = useAuth()
   const nav = useAdminNavHandlers()
-  return <Teachers {...nav} />
+  const [teachers, setTeachers] = useState<Teacher[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [subject, setSubject] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query)
+      setPage(1)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  const loadTeachers = useCallback(
+    async (signal?: { cancelled: boolean }) => {
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await teacherService.list({
+          q: debouncedQuery.trim() || undefined,
+          subject: subject || undefined,
+          page,
+          limit: PAGE_SIZE,
+        })
+        if (signal?.cancelled) return
+        setTeachers(res.data)
+        setTotal(res.total)
+        setTotalPages(res.totalPages ?? Math.max(1, Math.ceil(res.total / PAGE_SIZE)))
+      } catch (err) {
+        if (signal?.cancelled) return
+        setTeachers([])
+        setTotal(0)
+        setTotalPages(1)
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : 'Unable to load teachers. Please try again.',
+        )
+      } finally {
+        if (!signal?.cancelled) setLoading(false)
+      }
+    },
+    [debouncedQuery, subject, page],
+  )
+
+  useEffect(() => {
+    const signal = { cancelled: false }
+    void loadTeachers(signal)
+    return () => {
+      signal.cancelled = true
+    }
+  }, [loadTeachers])
+
+  const handleSubjectChange = useCallback((nextSubject: string) => {
+    setSubject(nextSubject)
+    setPage(1)
+  }, [])
+
+  const handleViewTeacher = useCallback(async (teacher: Teacher) => {
+    return teacherService.get(teacher.id)
+  }, [])
+
+  const handleSaveTeacher = useCallback(
+    async (payload: TeacherPayload, existing?: Teacher) => {
+      const saved = existing
+        ? await teacherService.update(existing.id, payload)
+        : await teacherService.create(payload)
+      if (!existing && page !== 1) {
+        setPage(1)
+      } else {
+        await loadTeachers()
+      }
+      return saved
+    },
+    [loadTeachers, page],
+  )
+
+  const handleDeleteTeacher = useCallback(
+    async (teacher: Teacher) => {
+      await teacherService.remove(teacher.id)
+      if (teachers.length === 1 && page > 1) {
+        setPage((p) => p - 1)
+      } else {
+        await loadTeachers()
+      }
+    },
+    [loadTeachers, page, teachers.length],
+  )
+
+  return (
+    <Teachers
+      liveMode
+      user={user}
+      teachers={teachers}
+      total={total}
+      page={page}
+      totalPages={totalPages}
+      loading={loading}
+      error={error}
+      onRetry={() => void loadTeachers()}
+      query={query}
+      onQueryChange={setQuery}
+      subject={subject}
+      onSubjectChange={handleSubjectChange}
+      onPageChange={setPage}
+      onViewTeacher={handleViewTeacher}
+      onSaveTeacher={handleSaveTeacher}
+      onDeleteTeacher={handleDeleteTeacher}
+      {...nav}
+    />
+  )
 }
 
 export function HomeworkRoute() {

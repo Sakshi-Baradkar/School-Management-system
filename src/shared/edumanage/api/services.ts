@@ -103,7 +103,21 @@ export const studentService = {
   remove: (id: number) => request<void>(`/students/${id}`, { method: 'DELETE' }),
 }
 
-export const teacherService = crud<Teacher>('/teachers')
+export type TeacherPayload = Omit<Teacher, 'id' | 'employeeId' | 'joinedOn'> & {
+  joinedOn?: string
+}
+
+export const teacherService = {
+  list: (q?: ListQuery) =>
+    request<{ data: Teacher[]; total: number; page?: number; limit?: number; totalPages?: number }>(
+      `/teachers${qs(q)}`,
+    ),
+  get: (id: number) => request<Teacher>(`/teachers/${id}`),
+  create: (body: TeacherPayload) => request<Teacher>('/teachers', { method: 'POST', json: body }),
+  update: (id: number, body: TeacherPayload) =>
+    request<Teacher>(`/teachers/${id}`, { method: 'PUT', json: body }),
+  remove: (id: number) => request<void>(`/teachers/${id}`, { method: 'DELETE' }),
+}
 
 export const homeworkService = {
   ...crud<Homework>('/homework'),
