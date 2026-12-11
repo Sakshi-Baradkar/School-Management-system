@@ -87,7 +87,22 @@ function crud<T extends { id: number }>(base: string) {
   }
 }
 
-export const studentService = crud<Student>('/students')
+export type StudentPayload = Omit<Student, 'id' | 'admissionNo' | 'admittedOn'> & {
+  admittedOn?: string
+}
+
+export const studentService = {
+  list: (q?: ListQuery) =>
+    request<{ data: Student[]; total: number; page?: number; limit?: number; totalPages?: number }>(
+      `/students${qs(q)}`,
+    ),
+  get: (id: number) => request<Student>(`/students/${id}`),
+  create: (body: StudentPayload) => request<Student>('/students', { method: 'POST', json: body }),
+  update: (id: number, body: StudentPayload) =>
+    request<Student>(`/students/${id}`, { method: 'PUT', json: body }),
+  remove: (id: number) => request<void>(`/students/${id}`, { method: 'DELETE' }),
+}
+
 export const teacherService = crud<Teacher>('/teachers')
 
 export const homeworkService = {
