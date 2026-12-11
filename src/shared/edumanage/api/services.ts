@@ -165,12 +165,21 @@ export const dashboardService = {
   summary: () => request<DashboardSummary>('/dashboard/summary'),
 }
 
-/** Parent portal — read-only, published homework only. */
-export const parentService = {
-  homework: (q?: ListQuery) =>
-    request<{ data: Homework[]; total: number; page?: number; limit?: number; totalPages?: number }>(
-      `/parent/homework${qs(q)}`,
-    ),
-  getHomework: (id: number) => request<Homework>(`/parent/homework/${id}`),
+export type ParentHomeworkAttachment = ApiHomeworkAttachment
+export type ParentHomework = ApiHomework
+export type ParentHomeworkListResponse = {
+  data: ParentHomework[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
+
+/** Parent portal — public, read-only, published homework only. */
+export const parentHomeworkService = {
+  list: (q?: ListQuery) => request<ParentHomeworkListResponse>(`/parent/homework${qs(q)}`),
+  get: (id: number) => request<ParentHomework>(`/parent/homework/${id}`),
   attachmentStreamUrl: (attachmentId: number) => `/api/parent/attachments/${attachmentId}`,
 }
+
+export const parentService = parentHomeworkService

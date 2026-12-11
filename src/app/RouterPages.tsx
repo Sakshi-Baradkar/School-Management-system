@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import AdminLogin from '../tfBPyc9XgTgifqfUUiPJbP.frame'
 import Dashboard from '../xfFWYcbg9ym8951Asc8AXV.frame'
@@ -12,11 +12,13 @@ import { ApiError } from '../shared/edumanage/api/client'
 import {
   dashboardService,
   homeworkService,
+  parentHomeworkService,
   studentService,
   teacherService,
   type ApiHomework,
   type DashboardSummary,
   type HomeworkPayload,
+  type ParentHomework,
   type StudentPayload,
   type TeacherPayload,
 } from '../shared/edumanage/api/services'
@@ -607,5 +609,173 @@ export function HomeworkRoute() {
 export function ParentPortalRoute() {
   const navigate = useNavigate()
   const { id } = useParams<{ id?: string }>()
-  return <ParentPortal openDetail={Boolean(id)} onExit={() => navigate(ROUTES.login)} />
+  const parsedRouteId = useMemo(() => {
+    if (!id) return null
+    const n = Number.parseInt(id, 10)
+    return Number.isInteger(n) && n > 0 && String(n) === id ? n : NaN
+  }, [id])
+
+  const [items, setItems] = useState<ParentHomework[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [subject, setSubject] = useState('')
+  const [cls, setCls] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const [selectedDetail, setSelectedDetail] = useState<ParentHomework | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query)
+      setPage(1)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  const loadList = useCallback(
+    async (signal?: { cancelled: boolean }) => {
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await parentHomeworkService.list({
+          q: debouncedQuery.trim() || undefined,
+          subject: subject || undefined,
+          className: cls || undefined,
+          page,
+          limit: PAGE_SIZE,
+        })
+        if (signal?.cancelled) return
+        setItems(res.data)
+        setTotal(res.total)
+        setTotalPages(res.totalPages ?? Math.max(1, Math.ceil(res.total / PAGE_SIZE)))
+      } catch (err) {
+        if (signal?.cancelled) return
+        setItems([])
+        setTotal(0)
+        setTotalPages(1)
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : 'Unable to load published homework. Please try again.',
+        )
+      } finally {
+        if (!signal?.cancelled) setLoading(false)
+      }
+    },
+    [debouncedQuery, subject, cls, page],
+  )
+
+  useEffect(() => {
+    const signal = { cancelled: false }
+    void loadList(signal)
+    return () => {
+      signal.cancelled = true
+    }
+  }, [loadList])
+
+  const activeDetailId =
+    parsedRouteId !== null
+      ? parsedRouteId
+      : items.length > 0
+        ? items[0].id
+        : null
+
+  const loadDetail = useCallback(
+    async (targetId: number | null, signal?: { cancelled: boolean }) => {
+      if (targetId === null) {
+        setSelectedDetail(null)
+        setDetailError(null)
+        setDetailLoading(false)
+        return
+      }
+      if (Number.isNaN(targetId)) {
+        setSelectedDetail(null)
+        setDetailLoading(false)
+        setDetailError('Invalid homework ID.')
+        return
+      }
+
+      setDetailLoading(true)
+      setDetailError(null)
+      try {
+        const hw = await parentHomeworkService.get(targetId)
+        if (signal?.cancelled) return
+        setSelectedDetail(hw)
+      } catch (err) {
+        if (signal?.cancelled) return
+        setSelectedDetail(null)
+        setDetailError(
+          err instanceof ApiError
+            ? err.message
+            : 'Unable to load homework details.',
+        )
+      } finally {
+        if (!signal?.cancelled) setDetailLoading(false)
+      }
+    },
+    [],
+  )
+
+  useEffect(() => {
+    const signal = { cancelled: false }
+    void loadDetail(activeDetailId, signal)
+    return () => {
+      signal.cancelled = true
+    }
+  }, [activeDetailId, loadDetail])
+
+  const handleSubjectChange = useCallback((nextSubject: string) => {
+    setSubject(nextSubject)
+    setPage(1)
+  }, [])
+
+  const handleClsChange = useCallback((nextCls: string) => {
+    setCls(nextCls)
+    setPage(1)
+  }, [])
+
+  const handleSelectHomework = useCallback(
+    (hwId: number) => {
+      navigate(ROUTES.parentHomework.replace(':id', String(hwId)))
+    },
+    [navigate],
+  )
+
+  const handleClearSelection = useCallback(() => {
+    navigate(ROUTES.parentPortal)
+  }, [navigate])
+
+  return (
+    <ParentPortal
+      liveMode
+      homework={items}
+      total={total}
+      page={page}
+      totalPages={totalPages}
+      loading={loading}
+      error={error}
+      onRetry={() => void loadList()}
+      query={query}
+      onQueryChange={setQuery}
+      subject={subject}
+      onSubjectChange={handleSubjectChange}
+      cls={cls}
+      onClsChange={handleClsChange}
+      onPageChange={setPage}
+      selectedId={parsedRouteId !== null && !Number.isNaN(parsedRouteId) ? parsedRouteId : null}
+      selectedDetail={selectedDetail}
+      detailLoading={detailLoading}
+      detailError={detailError}
+      onRetryDetail={() => void loadDetail(activeDetailId)}
+      onSelectHomework={handleSelectHomework}
+      onClearSelection={handleClearSelection}
+      onExit={() => navigate(ROUTES.login)}
+    />
+  )
 }

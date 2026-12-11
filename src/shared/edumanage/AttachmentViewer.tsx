@@ -1,26 +1,43 @@
-import React, { useState } from 'react'
-import { ChevronLeft, ChevronRight, FileText, Film, Image as ImageIcon, Minus, Plus } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { AlertCircle, ChevronLeft, ChevronRight, FileText, Film, Image as ImageIcon, Minus, Plus } from 'lucide-react'
 import type { Attachment, AttachmentKind } from './types'
 
 /**
  * Inline preview for homework attachments. Nothing here offers a download:
- * - PDF: in production render pages with pdf.js onto <canvas> from the API's inline stream (no browser toolbar).
- *   The preview below draws a representative page.
- * - Image: no drag, no context menu.
- * - Video: controlsList="nodownload", no picture-in-picture, no context menu.
+ * - PDF: streams live backend PDF inside an inline iframe (#toolbar=0&navpanes=0),
+ *   falling back to the representative page preview when no live URL is present (standalone preview).
+ * - Image: no drag, no context menu, graceful error fallback.
+ * - Video: controlsList="nodownload noplaybackrate", no picture-in-picture, no context menu.
  */
 export function AttachmentViewer({ attachment, docTitle, docBody }: { attachment: Attachment; docTitle: string; docBody: string }) {
+  const [mediaError, setMediaError] = useState(false)
   const block = (e: React.SyntheticEvent) => e.preventDefault()
 
+  useEffect(() => {
+    setMediaError(false)
+  }, [attachment.url])
+
   if (attachment.kind === 'image') {
+    if (mediaError || !attachment.url || attachment.url === '#') {
+      return <PreviewUnavailable label="Unable to load image preview." />
+    }
     return (
       <div className="grid place-items-center overflow-hidden rounded-lg bg-ink/[0.04]" onContextMenu={block}>
-        <img src={attachment.url} alt={attachment.name} draggable={false} className="max-h-[60vh] w-full select-none object-contain" />
+        <img
+          src={attachment.url}
+          alt={attachment.name}
+          draggable={false}
+          onError={() => setMediaError(true)}
+          className="max-h-[60vh] w-full select-none object-contain"
+        />
       </div>
     )
   }
 
   if (attachment.kind === 'video') {
+    if (mediaError || !attachment.url || attachment.url === '#') {
+      return <PreviewUnavailable label="Unable to stream video preview." />
+    }
     return (
       <div className="overflow-hidden rounded-lg bg-ink" onContextMenu={block}>
         <video
@@ -29,13 +46,45 @@ export function AttachmentViewer({ attachment, docTitle, docBody }: { attachment
           controlsList="nodownload noplaybackrate"
           disablePictureInPicture
           playsInline
+          onError={() => setMediaError(true)}
           className="aspect-video w-full"
         />
       </div>
     )
   }
 
-  return <PdfPreview title={docTitle} body={docBody} name={attachment.name} />
+  if (attachment.kind === 'pdf') {
+    if (attachment.url && attachment.url !== '#') {
+      return (
+        <div className="overflow-hidden rounded-lg border border-line bg-line-2" onContextMenu={block}>
+          <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2 text-xs text-ink-2">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <FileText className="size-3.5 shrink-0 text-danger" />
+              <span className="truncate">{attachment.name}</span>
+            </span>
+            <span className="shrink-0 text-[11px] text-muted">In-app preview</span>
+          </div>
+          <iframe
+            src={`${attachment.url}#toolbar=0&navpanes=0`}
+            title={attachment.name}
+            className="h-[62vh] min-h-[360px] w-full bg-surface"
+          />
+        </div>
+      )
+    }
+    return <PdfPreview title={docTitle} body={docBody} name={attachment.name} />
+  }
+
+  return <PreviewUnavailable label="Preview is not available for this file type." />
+}
+
+function PreviewUnavailable({ label }: { label: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-lg border border-line bg-canvas px-4 py-12 text-center text-sm text-muted">
+      <AlertCircle className="mb-2 size-5 text-subtle" />
+      <p>{label}</p>
+    </div>
+  )
 }
 
 function PdfPreview({ title, body, name }: { title: string; body: string; name: string }) {
