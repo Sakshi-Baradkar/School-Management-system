@@ -11,7 +11,7 @@ export type AuthUser = {
   role: UserRole
 }
 
-export type DashboardHomeworkAttachment = {
+export type ApiHomeworkAttachment = {
   id: number
   homeworkId: number
   originalName: string
@@ -22,7 +22,7 @@ export type DashboardHomeworkAttachment = {
   createdAt: string
 }
 
-export type DashboardHomeworkItem = {
+export type ApiHomework = {
   id: number
   title: string
   description: string
@@ -34,9 +34,22 @@ export type DashboardHomeworkItem = {
   teacherId: number | null
   teacher: { id: number; employeeId: string; name: string; subject: string } | null
   createdBy: number
-  attachments: DashboardHomeworkAttachment[]
+  attachments: ApiHomeworkAttachment[]
   createdAt: string
   updatedAt: string
+}
+
+export type DashboardHomeworkAttachment = ApiHomeworkAttachment
+export type DashboardHomeworkItem = ApiHomework
+
+export type HomeworkPayload = {
+  title: string
+  description: string
+  subject: string
+  className: string
+  dueDate: string
+  status?: 'draft' | 'published'
+  teacherId: number
 }
 
 export type DashboardSummary = {
@@ -119,16 +132,33 @@ export const teacherService = {
   remove: (id: number) => request<void>(`/teachers/${id}`, { method: 'DELETE' }),
 }
 
+export type AssignableTeacher = {
+  id: number
+  employeeId: string
+  name: string
+  subject: string
+}
+
 export const homeworkService = {
-  ...crud<Homework>('/homework'),
-  publish: (id: number) => request<Homework>(`/homework/${id}/publish`, { method: 'PATCH' }),
+  list: (q?: ListQuery) =>
+    request<{ data: ApiHomework[]; total: number; page?: number; limit?: number; totalPages?: number }>(
+      `/homework${qs(q)}`,
+    ),
+  teachers: () =>
+    request<{ data: AssignableTeacher[]; selfTeacherId: number | null }>('/homework/teachers'),
+  get: (id: number) => request<ApiHomework>(`/homework/${id}`),
+  create: (body: HomeworkPayload) => request<ApiHomework>('/homework', { method: 'POST', json: body }),
+  update: (id: number, body: HomeworkPayload) =>
+    request<ApiHomework>(`/homework/${id}`, { method: 'PUT', json: body }),
+  remove: (id: number) => request<void>(`/homework/${id}`, { method: 'DELETE' }),
+  publish: (id: number) => request<ApiHomework>(`/homework/${id}/publish`, { method: 'PATCH' }),
   uploadAttachment: (id: number, file: File) => {
     const form = new FormData()
     form.append('file', file)
-    return request<Homework>(`/homework/${id}/attachments`, { method: 'POST', body: form })
+    return request<ApiHomework>(`/homework/${id}/attachments`, { method: 'POST', body: form })
   },
   removeAttachment: (homeworkId: number, attachmentId: number) =>
-    request<Homework>(`/homework/${homeworkId}/attachments/${attachmentId}`, { method: 'DELETE' }),
+    request<ApiHomework>(`/homework/${homeworkId}/attachments/${attachmentId}`, { method: 'DELETE' }),
 }
 
 export const dashboardService = {

@@ -9,6 +9,7 @@ const router = express.Router()
 router.use(requireAuth, requireRole('admin', 'teacher'))
 
 router.get('/', homeworkController.listHomework)
+router.get('/teachers', homeworkController.listAssignableTeachers)
 router.get('/:id', parsePositiveIntId('id'), homeworkController.getHomework)
 router.post('/', validateHomeworkBody('create'), homeworkController.createHomework)
 router.put('/:id', parsePositiveIntId('id'), validateHomeworkBody('update'), homeworkController.updateHomework)

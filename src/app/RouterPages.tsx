@@ -4,15 +4,19 @@ import AdminLogin from '../tfBPyc9XgTgifqfUUiPJbP.frame'
 import Dashboard from '../xfFWYcbg9ym8951Asc8AXV.frame'
 import Students from '../w6qPZQScFaDirkDnEqbkpm.frame'
 import Teachers from '../taDBizcwKEEmEVyiEx3Mb9.frame'
-import HomeworkPage from '../e2P8scywidPcBY18aeeuT9.frame'
+import HomeworkPage, { type Tab as HomeworkTab } from '../e2P8scywidPcBY18aeeuT9.frame'
+import type { HomeworkValues } from '../e2P8scywidPcBY18aeeuT9.frame/components/HomeworkForm'
 import ParentPortal from '../mQaDmA9yydHujicUhwdf6R.frame'
 import { useAuth } from '../context/AuthContext'
 import { ApiError } from '../shared/edumanage/api/client'
 import {
   dashboardService,
+  homeworkService,
   studentService,
   teacherService,
+  type ApiHomework,
   type DashboardSummary,
+  type HomeworkPayload,
   type StudentPayload,
   type TeacherPayload,
 } from '../shared/edumanage/api/services'
@@ -384,8 +388,220 @@ export function TeachersRoute() {
 }
 
 export function HomeworkRoute() {
+  const { user } = useAuth()
   const nav = useAdminNavHandlers()
-  return <HomeworkPage {...nav} />
+  const [items, setItems] = useState<ApiHomework[]>([])
+  const [teachers, setTeachers] = useState<Pick<Teacher, 'id' | 'employeeId' | 'name' | 'subject'>[]>([])
+  const [defaultTeacherId, setDefaultTeacherId] = useState<number | null>(null)
+  const [teachersLoading, setTeachersLoading] = useState(false)
+  const [teachersNotice, setTeachersNotice] = useState<string | null>(null)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [tab, setTab] = useState<HomeworkTab>('all')
+  const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [subject, setSubject] = useState('')
+  const [cls, setCls] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query)
+      setPage(1)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  const loadHomework = useCallback(
+    async (signal?: { cancelled: boolean }) => {
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await homeworkService.list({
+          status: tab === 'all' ? undefined : tab,
+          subject: subject || undefined,
+          className: cls || undefined,
+          q: debouncedQuery.trim() || undefined,
+          page,
+          limit: PAGE_SIZE,
+        })
+        if (signal?.cancelled) return
+        setItems(res.data)
+        setTotal(res.total)
+        setTotalPages(res.totalPages ?? Math.max(1, Math.ceil(res.total / PAGE_SIZE)))
+      } catch (err) {
+        if (signal?.cancelled) return
+        setItems([])
+        setTotal(0)
+        setTotalPages(1)
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : 'Unable to load homework. Please try again.',
+        )
+      } finally {
+        if (!signal?.cancelled) setLoading(false)
+      }
+    },
+    [tab, subject, cls, debouncedQuery, page],
+  )
+
+  useEffect(() => {
+    const signal = { cancelled: false }
+    void loadHomework(signal)
+    return () => {
+      signal.cancelled = true
+    }
+  }, [loadHomework])
+
+  useEffect(() => {
+    const signal = { cancelled: false }
+    setTeachersLoading(true)
+    setTeachersNotice(null)
+    homeworkService
+      .teachers()
+      .then((res) => {
+        if (!signal.cancelled) {
+          setTeachers(res.data)
+          setDefaultTeacherId(res.selfTeacherId)
+        }
+      })
+      .catch((err) => {
+        if (!signal.cancelled) {
+          setTeachers([])
+          setDefaultTeacherId(null)
+          setTeachersNotice(
+            err instanceof ApiError ? err.message : 'Unable to load teacher list.',
+          )
+        }
+      })
+      .finally(() => {
+        if (!signal.cancelled) setTeachersLoading(false)
+      })
+
+    return () => {
+      signal.cancelled = true
+    }
+  }, [user?.id])
+
+  const handleTabChange = useCallback((nextTab: HomeworkTab) => {
+    setTab(nextTab)
+    setPage(1)
+  }, [])
+
+  const handleSubjectChange = useCallback((nextSubject: string) => {
+    setSubject(nextSubject)
+    setPage(1)
+  }, [])
+
+  const handleClsChange = useCallback((nextCls: string) => {
+    setCls(nextCls)
+    setPage(1)
+  }, [])
+
+  const handleViewHomework = useCallback(async (id: number) => {
+    return homeworkService.get(id)
+  }, [])
+
+  const handleSaveHomework = useCallback(
+    async (values: HomeworkValues, publishNow: boolean, existing?: ApiHomework) => {
+      const payload: HomeworkPayload = {
+        title: values.title,
+        description: values.description,
+        subject: values.subject,
+        className: values.className,
+        dueDate: values.dueDate,
+        teacherId: values.teacherId as number,
+        ...(existing ? {} : { status: 'draft' }),
+      }
+
+      let current: ApiHomework = existing
+        ? await homeworkService.update(existing.id, payload)
+        : await homeworkService.create(payload)
+
+      let uploadError: string | undefined
+
+      try {
+        for (const attachmentId of values.removedAttachmentIds ?? []) {
+          current = await homeworkService.removeAttachment(current.id, attachmentId)
+        }
+        for (const att of values.attachments) {
+          if (att.file) {
+            current = await homeworkService.uploadAttachment(current.id, att.file)
+          }
+        }
+        if (publishNow && current.status !== 'published') {
+          current = await homeworkService.publish(current.id)
+        }
+      } catch (err) {
+        uploadError = err instanceof ApiError ? err.message : 'Attachment upload failed.'
+      }
+
+      if (!existing && page !== 1) {
+        setPage(1)
+      } else {
+        await loadHomework()
+      }
+
+      return { saved: current, uploadError }
+    },
+    [loadHomework, page],
+  )
+
+  const handlePublishHomework = useCallback(
+    async (id: number) => {
+      const published = await homeworkService.publish(id)
+      await loadHomework()
+      return published
+    },
+    [loadHomework],
+  )
+
+  const handleDeleteHomework = useCallback(
+    async (id: number) => {
+      await homeworkService.remove(id)
+      if (items.length === 1 && page > 1) {
+        setPage((p) => p - 1)
+      } else {
+        await loadHomework()
+      }
+    },
+    [items.length, loadHomework, page],
+  )
+
+  return (
+    <HomeworkPage
+      liveMode
+      user={user}
+      homework={items}
+      teachers={teachers}
+      defaultTeacherId={defaultTeacherId}
+      teachersLoading={teachersLoading}
+      teachersNotice={teachersNotice}
+      total={total}
+      page={page}
+      totalPages={totalPages}
+      loading={loading}
+      error={error}
+      onRetry={() => void loadHomework()}
+      tab={tab}
+      onTabChange={handleTabChange}
+      query={query}
+      onQueryChange={setQuery}
+      subject={subject}
+      onSubjectChange={handleSubjectChange}
+      cls={cls}
+      onClsChange={handleClsChange}
+      onPageChange={setPage}
+      onViewHomework={handleViewHomework}
+      onSaveHomework={handleSaveHomework}
+      onPublishHomework={handlePublishHomework}
+      onDeleteHomework={handleDeleteHomework}
+      {...nav}
+    />
+  )
 }
 
 export function ParentPortalRoute() {

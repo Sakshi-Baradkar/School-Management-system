@@ -234,8 +234,44 @@ async function deleteAttachment(homeworkId, attachmentId) {
   return getHomeworkById(homeworkId)
 }
 
+async function listAssignableTeachers(user) {
+  if (!user) {
+    throw new ApiError(401, 'Authentication required.')
+  }
+
+  if (user.role === 'teacher') {
+    const email = String(user.email || '').trim().toLowerCase()
+    const matched = email
+      ? await Teacher.findOne({
+          where: { email },
+          attributes: ['id', 'employeeId', 'name', 'subject'],
+        })
+      : null
+
+    if (!matched) {
+      throw new ApiError(
+        403,
+        'No teacher profile is linked to your account email. Ask an administrator to create a Teacher record with your email before creating homework.',
+      )
+    }
+
+    return {
+      data: [matched],
+      selfTeacherId: matched.id,
+    }
+  }
+
+  const teachers = await Teacher.findAll({
+    attributes: ['id', 'employeeId', 'name', 'subject'],
+    order: [['name', 'ASC']],
+  })
+
+  return { data: teachers, selfTeacherId: null }
+}
+
 module.exports = {
   listHomework,
+  listAssignableTeachers,
   getHomeworkById,
   ensureHomeworkExists,
   createHomework,

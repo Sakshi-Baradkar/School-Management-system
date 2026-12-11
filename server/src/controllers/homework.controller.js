@@ -6,6 +6,11 @@ const listHomework = asyncHandler(async (req, res) => {
   res.status(200).json(result)
 })
 
+const listAssignableTeachers = asyncHandler(async (req, res) => {
+  const result = await homeworkService.listAssignableTeachers(req.user)
+  res.status(200).json(result)
+})
+
 const getHomework = asyncHandler(async (req, res) => {
   const hw = await homeworkService.getHomeworkById(req.params.id)
   res.status(200).json(hw)
@@ -48,6 +53,7 @@ const deleteAttachment = asyncHandler(async (req, res) => {
 
 module.exports = {
   listHomework,
+  listAssignableTeachers,
   getHomework,
   createHomework,
   updateHomework,
